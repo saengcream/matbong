@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ko">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>맛봉 - 의성 맛집 지도</title>
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <header>
+            <div class="header-content">
+                <img src="image/logo.png" alt="맛봉 로고" class="logo" />
+            
+                <div class="search-bar-wrap">
+                    <input
+                        type="text"
+                        id="searchBar"
+                        placeholder="음식점 이름, 메뉴 검색 (예: 짬뽕, 빽다방)"
+                    />
+                    <button id="resetFilterBtn" class="reset-btn" title="필터 초기화">
+                        🔄
+                    </button>
+                </div>
+            
+                <button id="adminLoginBtn" class="header-admin-btn">🔐 관리자</button>
+            </div>
+            </div>
+
+            <div class="category-filter-wrap">
+                <div id="categoryFilter" class="category-filter">
+                    <button class="category-item selected" data-filter="전체">
+                        전체 보기
+                    </button>
+                    <button class="category-item" data-filter="한식">
+                        🍚 한식
+                    </button>
+                    <button class="category-item" data-filter="면류">
+                        🍜 면류
+                    </button>
+                    <button class="category-item" data-filter="고기류">
+                        🥩 고기류
+                    </button>
+                    <button class="category-item" data-filter="분식">
+                        🍡 분식
+                    </button>
+                    <button class="category-item" data-filter="카페/디저트">
+                        ☕ 카페/디저트
+                    </button>
+                    <button
+                        class="category-item category-best"
+                        data-filter="Best"
+                    >
+                        ✨ Best 맛집
+                    </button>
+                </div>
+            </div>
+                
+
+            <div id="adminModal" class="modal-overlay">
+                <div class="modal-content">
+                    <h3>🔐 관리자 인증</h3>
+                    <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 24px;">
+                        마커 추가 및 삭제 권한을 얻으려면<br>관리자 비밀번호를 입력하세요.
+                    </p>
+                    <div class="form-group">
+                        <label for="adminPassword">비밀번호</label>
+                        <input 
+                            type="password" 
+                            id="adminPassword" 
+                            placeholder="••••••••" 
+                            autocomplete="off"
+                        />
+                    </div>
+                    <div class="modal-actions">
+                        <button class="btn-secondary" onclick="closeAdminModal()">취소</button>
+                        <button class="btn-primary" onclick="checkAdminPassword()">로그인</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="map-page-container">
+            <div class="map_wrap">
+                <div
+                    id="map"
+                    style="
+                        width: 100%;
+                        height: 100%;
+                        position: relative;
+                        overflow: hidden;
+                    "
+                ></div>
+
+                <div class="custom_typecontrol radius_border">
+                    <span
+                        id="btnRoadmap"
+                        class="selected_btn"
+                        onclick="setMapType('roadmap')"
+                        >지도</span
+                    >
+                    <span
+                        id="btnSkyview"
+                        class="btn"
+                        onclick="setMapType('skyview')"
+                        >스카이뷰</span
+                    >
+                </div>
+
+                <div class="custom_markercontrol radius_border">
+                    <button id="markerModeBtn" onclick="toggleMarkerMode()">
+                        📍 마커 추가 (Off)
+                    </button>
+                </div>
+
+                <div class="custom_locationcontrol radius_border">
+                    <button
+                        id="myLocationBtn"
+                        onclick="goToMyLocation()"
+                        title="내 위치로 이동"
+                    >
+                        📍
+                    </button>
+                </div>
+
+                <div class="custom_zoomcontrol radius_border">
+                    <span onclick="zoomIn()"
+                        ><img
+                            src="https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/ico_plus.png"
+                            alt="확대"
+                    /></span>
+                    <span onclick="zoomOut()"
+                        ><img
+                            src="https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/ico_minus.png"
+                            alt="축소"
+                    /></span>
+                </div>
+            </div>
+
+            <div class="review-list-container">
+                <div class="review-list-header">
+                    <h2>
+                        📋 현재 지도 영역 맛집 리스트
+                        <span id="restaurantCount" class="count-badge">0</span>
+                    </h2>
+
+                    <div class="list-controls">
+                        <button id="openNowFilterBtn" class="filter-toggle-btn">
+                            지금 영업 중만 보기
+                        </button>
+                        <select id="reviewSortSelect">
+                            <option value="highRating">별점 높은 순</option>
+                            <option value="latest">최신 등록 순</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="restaurantList" class="restaurant-list">
+                    <div class="loading-spinner">
+                        <div class="spinner"></div>
+                        <p>맛집 데이터를 불러오는 중...</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <div id="markerModal" class="modal-overlay">
+            <div class="modal-content">
+                <h3>📍 새로운 맛집 추가</h3>
+
+                <div class="form-group">
+                    <label for="modalTitle"
+                        >상호명 <span class="required">*</span></label
+                    >
+                    <input
+                        type="text"
+                        id="modalTitle"
+                        placeholder="예: 봉양식당"
+                        required
+                    />
+                </div>
+
+                <div class="form-group">
+                    <label for="modalCategory"
+                        >카테고리 <span class="required">*</span></label
+                    >
+                    <select id="modalCategory" required>
+                        <option value="">선택하세요</option>
+                        <option value="한식">🍚 한식</option>
+                        <option value="면류">🍜 면류</option>
+                        <option value="고기류">🥩 고기류</option>
+                        <option value="분식">🍡 분식</option>
+                        <option value="카페/디저트">☕ 카페/디저트</option>
+                        <option value="기타">🍽️ 기타</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="modalRating"
+                        >별점 <span class="required">*</span></label
+                    >
+                    <div class="rating-input">
+                        <div class="star-rating-input" id="starRatingInput">
+                            <span class="star-input" data-value="1">☆</span>
+                            <span class="star-input" data-value="2">☆</span>
+                            <span class="star-input" data-value="3">☆</span>
+                            <span class="star-input" data-value="4">☆</span>
+                            <span class="star-input" data-value="5">☆</span>
+                        </div>
+                        <input type="hidden" id="modalRating" value="0" />
+                        <span id="ratingValue" class="rating-value">0.0점</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="modalHoursStart">영업 시간</label>
+                    <div class="hours-input-wrap">
+                        <input type="time" id="modalHoursStart" value="11:00" />
+                        <span style="margin: 0 10px">~</span>
+                        <input type="time" id="modalHoursEnd" value="22:00" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>휴무일</label>
+                    <div class="weekday-checkboxes">
+                        <label class="weekday-label">
+                            <input
+                                type="checkbox"
+                                name="closedDay"
+                                value="월"
+                            />
+                            <span>월</span>
+                        </label>
+                        <label class="weekday-label">
+                            <input
+                                type="checkbox"
+                                name="closedDay"
+                                value="화"
+                            />
+                            <span>화</span>
+                        </label>
+                        <label class="weekday-label">
+                            <input
+                                type="checkbox"
+                                name="closedDay"
+                                value="수"
+                            />
+                            <span>수</span>
+                        </label>
+                        <label class="weekday-label">
+                            <input
+                                type="checkbox"
+                                name="closedDay"
+                                value="목"
+                            />
+                            <span>목</span>
+                        </label>
+                        <label class="weekday-label">
+                            <input
+                                type="checkbox"
+                                name="closedDay"
+                                value="금"
+                            />
+                            <span>금</span>
+                        </label>
+                        <label class="weekday-label">
+                            <input
+                                type="checkbox"
+                                name="closedDay"
+                                value="토"
+                            />
+                            <span>토</span>
+                        </label>
+                        <label class="weekday-label">
+                            <input
+                                type="checkbox"
+                                name="closedDay"
+                                value="일"
+                            />
+                            <span>일</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>태그 선택 (최대 3개)</label>
+                    <div class="tag-checkboxes">
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="청결해요"
+                            />
+                            <span>🧼 청결해요</span>
+                        </label>
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="맛이 신선해요"
+                            />
+                            <span>🍃 맛이 신선해요</span>
+                        </label>
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="양이 많아요"
+                            />
+                            <span>🍱 양이 많아요</span>
+                        </label>
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="가성비 좋아요"
+                            />
+                            <span>💰 가성비 좋아요</span>
+                        </label>
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="분위기 좋아요"
+                            />
+                            <span>✨ 분위기 좋아요</span>
+                        </label>
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="친절해요"
+                            />
+                            <span>😊 친절해요</span>
+                        </label>
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="가격이 괜찮아요"
+                            />
+                            <span>💵 가격이 괜찮아요</span>
+                        </label>
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="재방문 의사 있어요"
+                            />
+                            <span>❤️ 재방문 의사 있어요</span>
+                        </label>
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="가볍게 오기 좋아요"
+                            />
+                            <span>💨 가볍게 오기 좋아요</span>
+                        </label>
+                        <label class="tag-label">
+                            <input
+                                type="checkbox"
+                                name="restaurantTag"
+                                value="거리가 가까워요"
+                            />
+                            <span>🚶🏻 거리가 가까워요</span>
+                        </label>
+                    </div>
+                    <p class="tag-info">
+                        선택된 태그: <span id="selectedTagCount">0</span>/3
+                    </p>
+                </div>
+
+                <div class="form-group">
+                    <label for="modalDescription">간단 설명/메뉴</label>
+                    <textarea
+                        id="modalDescription"
+                        placeholder="맛집을 소개해주세요!"
+                        rows="3"
+                    ></textarea>
+                </div>
+
+                <input type="hidden" id="modalLat" />
+                <input type="hidden" id="modalLng" />
+
+                <div class="modal-actions">
+                    <button class="btn-secondary" onclick="closeModal()">
+                        취소
+                    </button>
+                    <button class="btn-primary" onclick="saveMarkerDetails()">
+                        추가
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="deleteModal" class="modal-overlay">
+            <div class="modal-content">
+                <h3>🗑️ 마커 삭제 확인</h3>
+                <p id="deleteMessage">정말 이 마커를 삭제하시겠습니까?</p>
+                <div class="modal-actions">
+                    <button class="btn-secondary" onclick="closeModal()">
+                        취소
+                    </button>
+                    <button id="confirmDeleteBtn" class="btn-delete">
+                        삭제
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="successModal" class="modal-overlay">
+            <div class="modal-content success-modal">
+                <div class="success-icon">✅</div>
+                <h3>완료</h3>
+                <p id="successMessage">작업이 성공적으로 완료되었습니다.</p>
+                <div class="modal-actions">
+                    <button class="btn-primary" onclick="closeModal()">
+                        확인
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=c19fb1475c9ea01fbf515963b94a9689&autoload=false"></script>
+
+        <script type="module" src="dataStore.js"></script>
+        <script type="module" src="apiService.js"></script>
+        <script type="module" src="uiController.js"></script>
+        <script type="module" src="map.js"></script>
+    </body>
+</html>
